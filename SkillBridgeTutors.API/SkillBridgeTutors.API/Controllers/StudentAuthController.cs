@@ -171,7 +171,7 @@ namespace SkillBridgeTutors.API.Controllers
                     ClassYear = PlaceholderText.Clean(dto.ClassYear),
                     Subject = "Maths",
                     Address = PlaceholderText.Clean(dto.Address),
-                    IsActive = true  // Allow login even without payment
+                    IsActive = false  // Set to false initially; students must complete payment
                 };
 
                 _context.Students.Add(newStudent);
