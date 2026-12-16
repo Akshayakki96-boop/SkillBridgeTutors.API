@@ -26,7 +26,7 @@ namespace SkillBridgeTutors.API.Services
             var slot = booking.DemoSlot;
             var startTime = slot?.StartTime.ToString("dddd, dd MMMM yyyy") ?? "TBD";
             var timeRange = slot != null
-                ? $"{slot.StartTime:HH:mm} – {slot.EndTime:HH:mm} UTC"
+                ? $"{slot.StartTime:HH:mm} – {slot.EndTime:HH:mm} UK local time"
                 : "TBD";
             var meetingLink = booking.MeetingLink ?? "#";
 
@@ -618,7 +618,7 @@ namespace SkillBridgeTutors.API.Services
             var slot = booking.DemoSlot;
             var startTime = slot?.StartTime.ToString("dddd, dd MMMM yyyy") ?? "TBD";
             var timeRange = slot != null
-                ? $"{slot.StartTime:HH:mm} – {slot.EndTime:HH:mm} UTC"
+                ? $"{slot.StartTime:HH:mm} – {slot.EndTime:HH:mm} UK local time"
                 : "TBD";
             var meetingLink = booking.MeetingLink ?? "#";
 

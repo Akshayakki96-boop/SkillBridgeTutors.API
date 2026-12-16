@@ -49,7 +49,7 @@ namespace SkillBridgeTutors.API.Controllers
                 DayName = s.StartTime.ToString("dddd"),
                 StartTime = s.StartTime,
                 EndTime = s.EndTime,
-                FormattedSlot = $"{s.StartTime:dddd, dd MMMM yyyy} from {s.StartTime:HH:mm} to {s.EndTime:HH:mm} UTC"
+                FormattedSlot = $"{s.StartTime:dddd, dd MMMM yyyy} from {s.StartTime:HH:mm} to {s.EndTime:HH:mm} UK local time"
             });
             return Ok(result);
         }
@@ -74,21 +74,24 @@ namespace SkillBridgeTutors.API.Controllers
         [Authorize(Roles = "Admin")]
         public async Task<IActionResult> CreateSlot([FromBody] CreateDemoSlotDto dto)
         {
-            if (dto.EndTime <= dto.StartTime)
+            var startTime = DateTime.SpecifyKind(dto.StartTime, DateTimeKind.Unspecified);
+            var endTime = DateTime.SpecifyKind(dto.EndTime, DateTimeKind.Unspecified);
+
+            if (endTime <= startTime)
                 return BadRequest(new { message = "EndTime must be greater than StartTime." });
 
-            if (dto.StartTime <= DateTime.UtcNow)
-                return BadRequest(new { message = "Slot start time must be in the future (UTC)." });
+            if (startTime <= DateTime.UtcNow)
+                return BadRequest(new { message = "Slot start time must be in the future." });
 
-            var existing = await _demoRepository.GetSlotsAsync(dto.StartTime.AddHours(-4), dto.EndTime.AddHours(4));
-            var overlaps = existing.Any(s => dto.StartTime < s.EndTime && dto.EndTime > s.StartTime);
+            var existing = await _demoRepository.GetSlotsAsync(startTime.AddHours(-4), endTime.AddHours(4));
+            var overlaps = existing.Any(s => startTime < s.EndTime && endTime > s.StartTime);
             if (overlaps)
                 return Conflict(new { message = "Slot overlaps with an existing slot." });
 
             var slot = new DemoSlot
             {
-                StartTime = dto.StartTime,
-                EndTime = dto.EndTime,
+                StartTime = startTime,
+                EndTime = endTime,
                 IsAvailable = dto.IsAvailable
             };
 
