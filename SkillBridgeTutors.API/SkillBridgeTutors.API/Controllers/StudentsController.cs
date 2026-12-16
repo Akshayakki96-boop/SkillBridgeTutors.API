@@ -25,8 +25,12 @@ namespace SkillBridgeTutors.API.Controllers
         /// Get student dashboard information including classes and stats
         /// </summary>
         [HttpGet("dashboard")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> GetDashboard()
         {
+            Response.Headers.CacheControl = "no-store, no-cache, must-revalidate";
+            Response.Headers.Pragma = "no-cache";
+
             try
             {
                 var studentIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
@@ -101,7 +105,17 @@ namespace SkillBridgeTutors.API.Controllers
                     })
                     .ToListAsync();
 
-                // Get counts efficiently
+                var completedPayments = await _context.Payments
+                    .Where(p => p.StudentId == studentId && p.Status == PaymentStatus.Completed)
+                    .ToListAsync();
+                var paidSessions = PaymentSessionCredits.ForCompletedPayments(completedPayments);
+
+                var completedSessions = await _context.ClassAttendances
+                    .Where(a => a.StudentId == studentId &&
+                        (a.AttendanceStatus == "Present" || a.AttendanceStatus == "Late"))
+                    .CountAsync();
+                var remainingSessions = Math.Max(0, paidSessions - completedSessions);
+
                 var totalClasses = await _context.RegularClasses
                     .Where(c => c.StudentId == studentId)
                     .CountAsync();
@@ -115,8 +129,12 @@ namespace SkillBridgeTutors.API.Controllers
                     ClassYear = PlaceholderText.Clean(student.ClassYear),
                     Subject = "Maths",
                     TotalClasses = totalClasses,
-                    CompletedClasses = pastClasses.Count,
+                    CompletedClasses = completedSessions,
                     UpcomingClasses = upcomingClasses.Count,
+                    PaidSessions = paidSessions,
+                    CompletedSessions = completedSessions,
+                    RemainingSessions = remainingSessions,
+                    IsPaymentDue = paidSessions == 0 || remainingSessions <= 4,
                     TodaysClasses = todaysClasses,
                     UpcomingClassesList = upcomingClasses,
                     PastClasses = pastClasses

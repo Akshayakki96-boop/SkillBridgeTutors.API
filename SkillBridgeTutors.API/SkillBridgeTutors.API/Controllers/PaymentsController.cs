@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SkillBridgeTutors.API.Data;
 using SkillBridgeTutors.API.DTOs;
+using SkillBridgeTutors.API.Helpers;
 using SkillBridgeTutors.API.Interfaces;
 using SkillBridgeTutors.API.Models;
 
@@ -39,6 +40,26 @@ namespace SkillBridgeTutors.API.Controllers
             var student = await _context.Students.FirstOrDefaultAsync(s => s.Id == dto.StudentId);
             if (student == null)
                 return NotFound(new { message = "Student not found." });
+
+            var completedPayments = await _context.Payments
+                .Where(p => p.StudentId == dto.StudentId && p.Status == PaymentStatus.Completed)
+                .ToListAsync();
+            var paidSessions = PaymentSessionCredits.ForCompletedPayments(completedPayments);
+            if (paidSessions > 0)
+            {
+                var completedSessions = await _context.ClassAttendances
+                    .Where(a => a.StudentId == dto.StudentId &&
+                        (a.AttendanceStatus == "Present" || a.AttendanceStatus == "Late"))
+                    .CountAsync();
+                var remainingSessions = Math.Max(0, paidSessions - completedSessions);
+                if (remainingSessions > 4)
+                {
+                    return Conflict(new
+                    {
+                        message = $"You have {remainingSessions} sessions remaining. You can renew when 4 sessions remain."
+                    });
+                }
+            }
 
             var payment = new Payment
             {

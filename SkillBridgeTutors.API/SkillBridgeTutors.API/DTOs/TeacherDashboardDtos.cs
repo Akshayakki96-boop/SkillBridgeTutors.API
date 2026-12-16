@@ -57,6 +57,7 @@ namespace SkillBridgeTutors.API.DTOs
         public string Subject { get; set; } = string.Empty;
         public string? ClassYear { get; set; }
         public int TotalClasses { get; set; }
+        public int CompletedSessions { get; set; }
         public DateTime FirstBookedAt { get; set; }
     }
 

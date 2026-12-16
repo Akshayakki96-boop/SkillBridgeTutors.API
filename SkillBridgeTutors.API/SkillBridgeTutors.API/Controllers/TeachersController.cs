@@ -38,8 +38,12 @@ namespace SkillBridgeTutors.API.Controllers
         /// Teachers see both their demo classes (from leads) and regular classes (from students).
         /// </summary>
         [HttpGet("dashboard")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> GetDashboard()
         {
+            Response.Headers.CacheControl = "no-store, no-cache, must-revalidate";
+            Response.Headers.Pragma = "no-cache";
+
             // Extract teacher ID from JWT
             var teacherIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value
                 ?? User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
@@ -187,24 +191,41 @@ namespace SkillBridgeTutors.API.Controllers
             // From regular classes
             var regularClassStudents = allRegularClasses
                 .GroupBy(c => c.StudentId)
-                .Select(g => new StudentDto
+                .Select(g => new
                 {
                     StudentId = g.Key,
-                    StudentName = g.First().Student?.FullName ?? "Unknown",
-                    Email = g.First().Student?.Email ?? "",
-                    Phone = g.First().Student?.Phone ?? "",
-                    Subject = g.First().Subject,
-                    ClassYear = g.First().Student?.ClassYear,
-                    TotalClasses = g.Count(),
-                    FirstBookedAt = g.Min(c => c.CreatedAt)
+                    Classes = g.ToList()
+                })
+                .ToList();
+
+            var regularStudentIds = regularClassStudents.Select(g => g.StudentId).ToList();
+            var completedSessionCounts = await _context.ClassAttendances
+                .Where(a => regularStudentIds.Contains(a.StudentId) &&
+                    (a.AttendanceStatus == "Present" || a.AttendanceStatus == "Late"))
+                .GroupBy(a => a.StudentId)
+                .Select(g => new { StudentId = g.Key, Count = g.Count() })
+                .ToDictionaryAsync(g => g.StudentId, g => g.Count);
+
+            var regularStudentDtos = regularClassStudents
+                .Select(g => new StudentDto
+                {
+                    StudentId = g.StudentId,
+                    StudentName = g.Classes.First().Student?.FullName ?? "Unknown",
+                    Email = g.Classes.First().Student?.Email ?? "",
+                    Phone = g.Classes.First().Student?.Phone ?? "",
+                    Subject = g.Classes.First().Subject,
+                    ClassYear = g.Classes.First().Student?.ClassYear,
+                    TotalClasses = g.Classes.Count,
+                    CompletedSessions = completedSessionCounts.TryGetValue(g.StudentId, out var completedCount) ? completedCount : 0,
+                    FirstBookedAt = g.Classes.Min(c => c.CreatedAt)
                 })
                 .ToList();
 
             uniqueStudents.AddRange(demoStudents);
-            uniqueStudents.AddRange(regularClassStudents);
+            uniqueStudents.AddRange(regularStudentDtos);
             uniqueStudents = uniqueStudents
                 .GroupBy(s => s.StudentName)
-                .Select(g => g.First())
+                .Select(g => g.FirstOrDefault(s => s.StudentId.HasValue) ?? g.First())
                 .OrderBy(s => s.StudentName)
                 .ToList();
 

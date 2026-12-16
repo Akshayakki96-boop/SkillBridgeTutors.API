@@ -14,6 +14,10 @@ namespace SkillBridgeTutors.API.DTOs
         public int TotalClasses { get; set; }
         public int CompletedClasses { get; set; }
         public int UpcomingClasses { get; set; }
+        public int PaidSessions { get; set; }
+        public int CompletedSessions { get; set; }
+        public int RemainingSessions { get; set; }
+        public bool IsPaymentDue { get; set; }
 
         public List<StudentClassDto> TodaysClasses { get; set; } = new();
         public List<StudentClassDto> UpcomingClassesList { get; set; } = new();
