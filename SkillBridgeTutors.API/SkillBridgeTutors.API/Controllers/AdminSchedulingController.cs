@@ -22,6 +22,39 @@ namespace SkillBridgeTutors.API.Controllers
             _context = context;
         }
 
+        [HttpGet("students")]
+        [HttpGet("/api/admin/students")]
+        [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+        public async Task<IActionResult> GetStudents([FromQuery] bool? isActive)
+        {
+            Response.Headers.CacheControl = "no-store, no-cache, must-revalidate";
+            Response.Headers.Pragma = "no-cache";
+
+            var query = _context.Students
+                .AsNoTracking();
+
+            if (isActive.HasValue)
+            {
+                query = query.Where(student => student.IsActive == isActive.Value);
+            }
+
+            var students = await query
+                .OrderBy(student => student.FullName)
+                .Select(student => new StudentListItemDto
+                {
+                    Id = student.Id,
+                    FullName = student.FullName,
+                    Email = student.Email,
+                    Phone = student.Phone,
+                    ClassYear = student.ClassYear,
+                    Subject = student.Subject,
+                    IsActive = student.IsActive
+                })
+                .ToListAsync();
+
+            return Ok(students);
+        }
+
         [HttpGet("regular-classes")]
         [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
         public async Task<IActionResult> GetRegularClasses()
