@@ -23,6 +23,8 @@ namespace SkillBridgeTutors.API.Data
         public DbSet<RegularClass> RegularClasses => Set<RegularClass>();
         public DbSet<ClassAttendance> ClassAttendances => Set<ClassAttendance>();
         public DbSet<TeacherAvailability> TeacherAvailabilities => Set<TeacherAvailability>();
+        public DbSet<HomeworkAssignment> HomeworkAssignments => Set<HomeworkAssignment>();
+        public DbSet<HomeworkSubmission> HomeworkSubmissions => Set<HomeworkSubmission>();
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -103,6 +105,35 @@ namespace SkillBridgeTutors.API.Data
                 .WithMany()
                 .HasForeignKey(a => a.TeacherId)
                 .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<HomeworkAssignment>()
+                .HasOne(a => a.Teacher)
+                .WithMany()
+                .HasForeignKey(a => a.TeacherId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<HomeworkAssignment>()
+                .HasOne(a => a.Student)
+                .WithMany()
+                .HasForeignKey(a => a.StudentId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<HomeworkSubmission>()
+                .HasOne(s => s.Homework)
+                .WithMany(a => a.Submissions)
+                .HasForeignKey(s => s.HomeworkId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            modelBuilder.Entity<HomeworkSubmission>()
+                .HasOne(s => s.Student)
+                .WithMany()
+                .HasForeignKey(s => s.StudentId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<HomeworkAssignment>().HasIndex(a => a.TeacherId);
+            modelBuilder.Entity<HomeworkAssignment>().HasIndex(a => a.StudentId);
+            modelBuilder.Entity<HomeworkSubmission>().HasIndex(s => s.HomeworkId);
+            modelBuilder.Entity<HomeworkSubmission>().HasIndex(s => s.StudentId);
         }
     }
 }

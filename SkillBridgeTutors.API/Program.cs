@@ -58,6 +58,7 @@ builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IGoogleAuthService, GoogleAuthService>();
 builder.Services.AddScoped<IGoogleCalendarService, GoogleCalendarService>();
 builder.Services.AddScoped<IClassSchedulingService, ClassSchedulingService>();
+builder.Services.AddScoped<IHomeworkFileStorage, LocalHomeworkFileStorage>();
 
 // JWT Authentication
 var jwtKey = builder.Configuration["Jwt:Key"]
