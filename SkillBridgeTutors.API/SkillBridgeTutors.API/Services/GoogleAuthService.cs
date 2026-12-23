@@ -66,12 +66,12 @@ namespace SkillBridgeTutors.API.Services
             }
             catch (InvalidOperationException ex)
             {
-                _logger.LogError($"Invalid or expired Google token: {ex.Message}");
+                _logger.LogError($"Invalid Google token - likely expired or audience mismatch. Error: {ex.Message}. Configured ClientId: {_clientId}");
                 return null;
             }
             catch (Exception ex)
             {
-                _logger.LogError($"Unexpected error verifying Google token: {ex.Message}");
+                _logger.LogError($"Unexpected error verifying Google token: {ex.GetType().Name} - {ex.Message}");
                 return null;
             }
         }

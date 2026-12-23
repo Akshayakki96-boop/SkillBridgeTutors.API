@@ -114,12 +114,16 @@ namespace SkillBridgeTutors.API.Controllers
             {
                 // Validate input
                 if (string.IsNullOrWhiteSpace(dto.IdToken))
+                {
                     return BadRequest(new { message = "IdToken is required." });
+                }
 
                 // Verify the ID token
                 var payload = await _googleAuthService.VerifyIdTokenAsync(dto.IdToken);
                 if (payload == null)
-                    return Unauthorized(new { message = "Invalid Google token." });
+                {
+                    return Unauthorized(new { message = "Invalid or expired Google token. Please sign in again." });
+                }
 
                 // Validate email from payload
                 if (string.IsNullOrWhiteSpace(payload.Email))
