@@ -55,7 +55,9 @@ namespace SkillBridgeTutors.API.Controllers
 
                 // Get today's classes
                 var todaysClasses = await _context.RegularClasses
-                    .Where(c => c.StudentId == studentId && c.StartTime >= todayStart && c.StartTime < todayEnd)
+                    .Where(c => c.StudentId == studentId &&
+                        c.Status != "Cancelled" &&
+                        c.StartTime >= todayStart && c.StartTime < todayEnd)
                     .Include(c => c.Teacher)
                     .OrderBy(c => c.StartTime)
                     .Select(c => new StudentClassDto
@@ -73,7 +75,9 @@ namespace SkillBridgeTutors.API.Controllers
 
                 // Get upcoming classes
                 var upcomingClasses = await _context.RegularClasses
-                    .Where(c => c.StudentId == studentId && c.StartTime >= todayEnd)
+                    .Where(c => c.StudentId == studentId &&
+                        c.Status != "Cancelled" &&
+                        c.StartTime >= todayEnd)
                     .Include(c => c.Teacher)
                     .OrderBy(c => c.StartTime)
                     .Select(c => new StudentClassDto
@@ -91,7 +95,9 @@ namespace SkillBridgeTutors.API.Controllers
 
                 // Get past classes
                 var pastClasses = await _context.RegularClasses
-                    .Where(c => c.StudentId == studentId && c.EndTime < now)
+                    .Where(c => c.StudentId == studentId &&
+                        c.Status != "Cancelled" &&
+                        c.EndTime < now)
                     .Include(c => c.Teacher)
                     .OrderByDescending(c => c.StartTime)
                     .Select(c => new StudentClassDto

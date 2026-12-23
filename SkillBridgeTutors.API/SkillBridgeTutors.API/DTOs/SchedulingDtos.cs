@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace SkillBridgeTutors.API.DTOs
 {
     public class CreateTeacherAvailabilityDto
@@ -46,8 +48,28 @@ namespace SkillBridgeTutors.API.DTOs
         public string FullName { get; set; } = string.Empty;
         public string Email { get; set; } = string.Empty;
         public string Phone { get; set; } = string.Empty;
+        public string? ParentFirstName { get; set; }
+        public string? ParentLastName { get; set; }
         public string? ClassYear { get; set; }
         public string? Subject { get; set; }
+        public string? Address { get; set; }
         public bool IsActive { get; set; }
+    }
+
+    public class UpdateAdminStudentDto
+    {
+        [Required]
+        public string FullName { get; set; } = string.Empty;
+
+        [Required, EmailAddress]
+        public string Email { get; set; } = string.Empty;
+
+        [Required]
+        public string Phone { get; set; } = string.Empty;
+
+        public string? ParentFirstName { get; set; }
+        public string? ParentLastName { get; set; }
+        public string? ClassYear { get; set; }
+        public string? Address { get; set; }
     }
 }

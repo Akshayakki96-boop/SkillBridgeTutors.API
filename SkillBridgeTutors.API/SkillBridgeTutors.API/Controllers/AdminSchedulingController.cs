@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using SkillBridgeTutors.API.Data;
 using SkillBridgeTutors.API.DTOs;
+using SkillBridgeTutors.API.Helpers;
 using SkillBridgeTutors.API.Interfaces;
 using SkillBridgeTutors.API.Models;
 
@@ -46,13 +47,60 @@ namespace SkillBridgeTutors.API.Controllers
                     FullName = student.FullName,
                     Email = student.Email,
                     Phone = student.Phone,
+                    ParentFirstName = student.ParentFirstName,
+                    ParentLastName = student.ParentLastName,
                     ClassYear = student.ClassYear,
                     Subject = student.Subject,
+                    Address = student.Address,
                     IsActive = student.IsActive
                 })
                 .ToListAsync();
 
             return Ok(students);
+        }
+
+        [HttpPut("students/{id:int}")]
+        [HttpPut("/api/admin/students/{id:int}")]
+        public async Task<IActionResult> UpdateStudent(int id, [FromBody] UpdateAdminStudentDto dto)
+        {
+            if (string.IsNullOrWhiteSpace(dto.FullName) ||
+                string.IsNullOrWhiteSpace(dto.Email) ||
+                string.IsNullOrWhiteSpace(dto.Phone))
+                return BadRequest(new { message = "Full name, email, and phone are required." });
+
+            var email = dto.Email.Trim();
+            if (await _context.Students.AnyAsync(student => student.Id != id && student.Email == email))
+                return Conflict(new { message = "A student with this email already exists." });
+
+            var student = await _context.Students
+                .AsTracking()
+                .FirstOrDefaultAsync(student => student.Id == id);
+            if (student == null)
+                return NotFound(new { message = "Student not found." });
+
+            student.FullName = dto.FullName.Trim();
+            student.Email = email;
+            student.Phone = dto.Phone.Trim();
+            student.ParentFirstName = PlaceholderText.Clean(dto.ParentFirstName);
+            student.ParentLastName = PlaceholderText.Clean(dto.ParentLastName);
+            student.ClassYear = PlaceholderText.Clean(dto.ClassYear);
+            student.Address = PlaceholderText.Clean(dto.Address);
+
+            await _context.SaveChangesAsync();
+
+            return Ok(new StudentListItemDto
+            {
+                Id = student.Id,
+                FullName = student.FullName,
+                Email = student.Email,
+                Phone = student.Phone,
+                ParentFirstName = student.ParentFirstName,
+                ParentLastName = student.ParentLastName,
+                ClassYear = student.ClassYear,
+                Subject = student.Subject,
+                Address = student.Address,
+                IsActive = student.IsActive
+            });
         }
 
         [HttpGet("regular-classes")]
@@ -129,6 +177,29 @@ namespace SkillBridgeTutors.API.Controllers
                 created.Status,
                 created.MeetingLink
             });
+        }
+
+        [HttpPut("regular-classes/{classId:long}/cancel")]
+        public async Task<IActionResult> CancelRegularClass(long classId)
+        {
+            var regularClass = await _context.RegularClasses
+                .AsTracking()
+                .FirstOrDefaultAsync(c => c.ClassId == classId);
+            if (regularClass == null)
+                return NotFound(new { message = "Class not found." });
+
+            if (string.Equals(regularClass.Status, "Cancelled", StringComparison.OrdinalIgnoreCase))
+                return Conflict(new { message = "This class is already cancelled." });
+
+            if (string.Equals(regularClass.Status, "Completed", StringComparison.OrdinalIgnoreCase) ||
+                regularClass.StartTime <= DateTime.UtcNow)
+                return Conflict(new { message = "Only scheduled future classes can be cancelled." });
+
+            regularClass.Status = "Cancelled";
+            regularClass.UpdatedAt = DateTime.UtcNow;
+            await _context.SaveChangesAsync();
+
+            return Ok(new { regularClass.ClassId, regularClass.Status });
         }
 
         [HttpPost("regular-classes/{classId:long}/complete-session")]
