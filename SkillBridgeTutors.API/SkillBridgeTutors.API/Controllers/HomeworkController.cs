@@ -141,36 +141,60 @@ namespace SkillBridgeTutors.API.Controllers
         [Authorize(Roles = "Student")]
         public async Task<IActionResult> GetStudentHomework()
         {
-            var studentId = GetStudentId();
-            if (studentId == null) return Unauthorized();
+            try
+            {
+                var studentId = GetStudentId();
+                if (studentId == null) return Unauthorized(new { message = "Unable to identify student from token." });
 
-            var assignments = await _context.HomeworkAssignments
-                .AsNoTracking()
-                .Include(a => a.Student)
-                .Include(a => a.Submissions)
-                .Include(a => a.Teacher)
-                .Where(a => a.StudentId == studentId.Value)
-                .OrderByDescending(a => a.AssignedDate)
-                .ToListAsync();
+                var assignments = await _context.HomeworkAssignments
+                    .AsNoTracking()
+                    .Include(a => a.Student)
+                    .Include(a => a.Submissions)
+                    .Include(a => a.Teacher)
+                    .Where(a => a.StudentId == studentId.Value)
+                    .OrderByDescending(a => a.AssignedDate)
+                    .ToListAsync();
 
-            return Ok(assignments.Select(BuildResponse).ToList());
+                return Ok(assignments.Select(BuildResponse).ToList());
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, new
+                {
+                    message = "An error occurred while retrieving homework assignments.",
+                    error = ex.Message,
+                    details = ex.InnerException?.Message
+                });
+            }
         }
 
         [HttpGet("{id:long}/download")]
         [Authorize(Roles = "Student,Teacher")]
         public async Task<IActionResult> DownloadOriginal(long id)
         {
-            var assignment = await _context.HomeworkAssignments
-                .AsNoTracking()
-                .Include(a => a.Teacher)
-                .FirstOrDefaultAsync(a => a.HomeworkId == id);
-            if (assignment == null) return NotFound();
+            try
+            {
+                var assignment = await _context.HomeworkAssignments
+                    .AsNoTracking()
+                    .Include(a => a.Teacher)
+                    .FirstOrDefaultAsync(a => a.HomeworkId == id);
+                if (assignment == null) return NotFound();
 
-            if (!await CanAccessAssignmentAsync(assignment))
-                return Forbid();
+                if (!await CanAccessAssignmentAsync(assignment))
+                    return Forbid();
 
-            var file = await _fileStorage.OpenAsync(assignment.FilePath);
-            return File(file.Stream, file.ContentType, assignment.OriginalFileName);
+                var file = await _fileStorage.OpenAsync(assignment.FilePath);
+                return File(file.Stream, file.ContentType, assignment.OriginalFileName);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, new
+                {
+                    message = "An error occurred while downloading the homework file.",
+                    error = ex.Message,
+                    details = ex.InnerException?.Message
+                });
+            }
         }
 
         [HttpPost("{id:long}/submit")]
@@ -230,18 +254,30 @@ namespace SkillBridgeTutors.API.Controllers
         [Authorize(Roles = "Student")]
         public async Task<IActionResult> GetStudentSubmission(long id)
         {
-            var studentId = GetStudentId();
-            if (studentId == null) return Unauthorized();
+            try
+            {
+                var studentId = GetStudentId();
+                if (studentId == null) return Unauthorized(new { message = "Unable to identify student from token." });
 
-            var assignment = await _context.HomeworkAssignments
-                .AsNoTracking()
-                .Include(a => a.Submissions)
-                .FirstOrDefaultAsync(a => a.HomeworkId == id);
-            if (assignment == null) return NotFound();
-            if (assignment.StudentId != studentId.Value) return Forbid();
+                var assignment = await _context.HomeworkAssignments
+                    .AsNoTracking()
+                    .Include(a => a.Submissions)
+                    .FirstOrDefaultAsync(a => a.HomeworkId == id);
+                if (assignment == null) return NotFound();
+                if (assignment.StudentId != studentId.Value) return Forbid();
 
-            var latest = assignment.Submissions.OrderByDescending(s => s.SubmissionDate).FirstOrDefault();
-            return Ok(latest == null ? null : BuildSubmission(latest));
+                var latest = assignment.Submissions.OrderByDescending(s => s.SubmissionDate).FirstOrDefault();
+                return Ok(latest == null ? null : BuildSubmission(latest));
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(StatusCodes.Status500InternalServerError, new
+                {
+                    message = "An error occurred while retrieving the submission.",
+                    error = ex.Message,
+                    details = ex.InnerException?.Message
+                });
+            }
         }
 
         [HttpGet("{id:long}/submission/download")]
