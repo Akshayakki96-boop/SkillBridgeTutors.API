@@ -6,6 +6,7 @@ using SkillBridgeTutors.API.DTOs;
 using SkillBridgeTutors.API.Helpers;
 using SkillBridgeTutors.API.Interfaces;
 using SkillBridgeTutors.API.Models;
+using System.IO;
 
 namespace SkillBridgeTutors.API.Controllers
 {
@@ -16,11 +17,19 @@ namespace SkillBridgeTutors.API.Controllers
     {
         private readonly IClassSchedulingService _schedulingService;
         private readonly ApplicationDbContext _context;
+        private readonly IHomeworkFileStorage _homeworkFileStorage;
+        private readonly ILogger<AdminSchedulingController> _logger;
 
-        public AdminSchedulingController(IClassSchedulingService schedulingService, ApplicationDbContext context)
+        public AdminSchedulingController(
+            IClassSchedulingService schedulingService,
+            ApplicationDbContext context,
+            IHomeworkFileStorage homeworkFileStorage,
+            ILogger<AdminSchedulingController> logger)
         {
             _schedulingService = schedulingService;
             _context = context;
+            _homeworkFileStorage = homeworkFileStorage;
+            _logger = logger;
         }
 
         [HttpGet("students")]
@@ -101,6 +110,68 @@ namespace SkillBridgeTutors.API.Controllers
                 Address = student.Address,
                 IsActive = student.IsActive
             });
+        }
+
+        [HttpDelete("/api/admin/students/{id:int}")]
+        public async Task<IActionResult> DeleteStudent(int id)
+        {
+            var student = await _context.Students
+                .AsTracking()
+                .FirstOrDefaultAsync(student => student.Id == id);
+            if (student == null)
+                return NotFound(new { message = "Student not found." });
+
+            var homeworkIds = await _context.HomeworkAssignments
+                .Where(assignment => assignment.StudentId == id)
+                .Select(assignment => assignment.HomeworkId)
+                .ToListAsync();
+            var submissions = await _context.HomeworkSubmissions
+                .Where(submission => submission.StudentId == id || homeworkIds.Contains(submission.HomeworkId))
+                .ToListAsync();
+            var assignmentFiles = await _context.HomeworkAssignments
+                .Where(assignment => assignment.StudentId == id)
+                .Select(assignment => assignment.FilePath)
+                .ToListAsync();
+            var filePaths = submissions
+                .Select(submission => submission.FilePath)
+                .Concat(assignmentFiles)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            _context.HomeworkSubmissions.RemoveRange(submissions);
+            _context.HomeworkAssignments.RemoveRange(
+                await _context.HomeworkAssignments.Where(assignment => assignment.StudentId == id).ToListAsync());
+            _context.ClassAttendances.RemoveRange(
+                await _context.ClassAttendances.Where(attendance => attendance.StudentId == id).ToListAsync());
+            _context.RegularClasses.RemoveRange(
+                await _context.RegularClasses.Where(regularClass => regularClass.StudentId == id).ToListAsync());
+            _context.Payments.RemoveRange(
+                await _context.Payments.Where(payment => payment.StudentId == id).ToListAsync());
+            _context.Students.Remove(student);
+            await _context.SaveChangesAsync();
+
+            var failedFileDeletes = 0;
+            foreach (var filePath in filePaths)
+            {
+                try
+                {
+                    await _homeworkFileStorage.DeleteAsync(filePath);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    failedFileDeletes++;
+                    _logger.LogError(ex, "Failed to remove a homework file while permanently deleting student {StudentId}.", id);
+                }
+            }
+
+            if (failedFileDeletes > 0)
+                return StatusCode(500, new
+                {
+                    message = "Student records were deleted, but one or more homework files could not be removed. Contact support to complete file cleanup.",
+                    studentDeleted = true
+                });
+
+            return NoContent();
         }
 
         [HttpGet("regular-classes")]

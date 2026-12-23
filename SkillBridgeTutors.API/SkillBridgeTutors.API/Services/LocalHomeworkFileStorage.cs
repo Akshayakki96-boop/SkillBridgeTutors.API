@@ -29,9 +29,7 @@ namespace SkillBridgeTutors.API.Services
 
         public Task<(Stream Stream, string ContentType, string FileName)> OpenAsync(string filePath, CancellationToken cancellationToken = default)
         {
-            var fullPath = Path.GetFullPath(filePath);
-            if (!fullPath.StartsWith(Path.GetFullPath(_rootPath), StringComparison.OrdinalIgnoreCase))
-                throw new UnauthorizedAccessException("The requested file is outside the homework storage directory.");
+            var fullPath = GetPathWithinRoot(filePath);
 
             Stream stream = File.Open(fullPath, FileMode.Open, FileAccess.Read, FileShare.Read);
             return Task.FromResult<(Stream, string, string)>((stream, "application/pdf", Path.GetFileName(fullPath)));
@@ -39,9 +37,24 @@ namespace SkillBridgeTutors.API.Services
 
         public Task DeleteAsync(string filePath, CancellationToken cancellationToken = default)
         {
-            if (File.Exists(filePath))
-                File.Delete(filePath);
+            var fullPath = GetPathWithinRoot(filePath);
+            if (File.Exists(fullPath))
+                File.Delete(fullPath);
             return Task.CompletedTask;
+        }
+
+        private string GetPathWithinRoot(string filePath)
+        {
+            var fullRootPath = Path.GetFullPath(_rootPath);
+            var fullPath = Path.GetFullPath(filePath);
+            var relativePath = Path.GetRelativePath(fullRootPath, fullPath);
+            if (relativePath == "." ||
+                relativePath == ".." ||
+                relativePath.StartsWith($"..{Path.DirectorySeparatorChar}", StringComparison.Ordinal) ||
+                Path.IsPathRooted(relativePath))
+                throw new UnauthorizedAccessException("The requested file is outside the homework storage directory.");
+
+            return fullPath;
         }
     }
 }
