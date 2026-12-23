@@ -220,7 +220,9 @@ namespace SkillBridgeTutors.API.Controllers
             if (!int.TryParse(studentIdClaim, out var studentId))
                 return Unauthorized(new { message = "Invalid token." });
 
-            var student = await _context.Students.FirstOrDefaultAsync(s => s.Id == studentId);
+            var student = await _context.Students
+                .AsTracking()
+                .FirstOrDefaultAsync(s => s.Id == studentId);
             if (student == null)
                 return NotFound();
 
@@ -319,7 +321,9 @@ namespace SkillBridgeTutors.API.Controllers
             if (!int.TryParse(studentIdClaim, out var studentId))
             return Unauthorized(new { message = "Invalid token." });
 
-            var student = await _context.Students.FirstOrDefaultAsync(s => s.Id == studentId);
+            var student = await _context.Students
+                .AsTracking()
+                .FirstOrDefaultAsync(s => s.Id == studentId);
             if (student == null)
             return NotFound(new { message = "Student not found." });
 
