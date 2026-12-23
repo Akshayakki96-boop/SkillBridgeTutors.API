@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
+using System.IdentityModel.Tokens.Jwt;
 using SkillBridgeTutors.API.Data;
 using SkillBridgeTutors.API.DTOs;
 using SkillBridgeTutors.API.Helpers;
@@ -33,8 +34,9 @@ namespace SkillBridgeTutors.API.Controllers
 
             try
             {
-                var studentIdClaim = User.FindFirst(ClaimTypes.NameIdentifier);
-                if (studentIdClaim == null || !int.TryParse(studentIdClaim.Value, out int studentId))
+                var studentIdClaim = User.FindFirst(JwtRegisteredClaimNames.Sub)?.Value
+                    ?? User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+                if (!int.TryParse(studentIdClaim, out int studentId))
                 {
                     return Unauthorized(new { message = "Invalid or missing student ID" });
                 }
